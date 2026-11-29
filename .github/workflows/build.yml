@@ -1,0 +1,130 @@
+name: Build & deploy
+
+# - Every push to main: publishes the website (web/ → GitHub Pages) and builds the admin APK.
+# - Push to the "release" branch, or Actions → Run workflow → release:
+#   publishes the APK as a GitHub release. The installed admin app sees it and updates.
+on:
+  push:
+    branches: [main, release]
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "What changed (shown on the app's update screen)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  website:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish web/ to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: ./web
+          force_orphan: true
+          user_name: ci-bot
+          user_email: ci-bot@users.noreply.github.com
+          commit_message: "Website ${{ github.sha }}"
+
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      PUBLISH: ${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/release' }}
+      VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Firebase file
+        id: gs
+        run: |
+          if [ -f app/google-services.json ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "::warning::app/google-services.json missing - skipping APK build"; echo "ok=false" >> "$GITHUB_OUTPUT"; echo "skipped: no google-services.json" > build.log; fi
+
+      - uses: actions/setup-java@v4
+        if: steps.gs.outputs.ok == 'true'
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.gs.outputs.ok == 'true'
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Prepare signing key
+        if: steps.gs.outputs.ok == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "Signing key found."
+          elif [ "$PUBLISH" = "true" ]; then
+            echo "::error::KEYSTORE_BASE64 secret is missing (Settings > Secrets and variables > Actions)."
+            exit 1
+          else
+            echo "::warning::No signing key secret - building with a debug key, not published."
+          fi
+
+      - name: Build APK
+        if: steps.gs.outputs.ok == 'true'
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -o pipefail
+          gradle :app:assembleRelease -PversionCode=$VERSION_CODE --stacktrace --no-daemon 2>&1 | tee build.log
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk "out/CGAdmin-v1.0.${VERSION_CODE}.apk"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.gs.outputs.ok == 'true'
+        with:
+          name: CGAdmin-v1.0.${{ github.run_number }}
+          path: out/*.apk
+
+      - name: Release notes
+        if: steps.gs.outputs.ok == 'true' && env.PUBLISH == 'true'
+        env:
+          INPUT_NOTES: ${{ github.event.inputs.notes }}
+        run: |
+          if [ -n "$INPUT_NOTES" ]; then echo "$INPUT_NOTES" > notes.txt
+          elif [ -f RELEASE_NOTES.txt ]; then cp RELEASE_NOTES.txt notes.txt
+          else echo "Improvements and fixes" > notes.txt; fi
+
+      - name: Publish release (installed app will update)
+        if: steps.gs.outputs.ok == 'true' && env.PUBLISH == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: CG Admin v1.0.${{ github.run_number }}
+          body_path: notes.txt
+          files: out/*.apk
+          make_latest: "true"
+
+      - name: Save build log to ci-logs branch
+        if: always()
+        run: |
+          mkdir -p /tmp/ci && cp build.log /tmp/ci/build.log 2>/dev/null || echo "no log" > /tmp/ci/build.log
+          echo "${{ job.status }} ${{ github.sha }} run=${{ github.run_number }} ref=${{ github.ref_name }}" > /tmp/ci/status.txt
+          tail -c 200000 /tmp/ci/build.log > /tmp/ci/build-tail.log
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git checkout --orphan ci-logs-tmp
+          git rm -rf --cached . > /dev/null
+          rm -rf ./* .github || true
+          cp /tmp/ci/build-tail.log build.log
+          cp /tmp/ci/status.txt status.txt
+          git add build.log status.txt
+          git commit -m "CI log run ${{ github.run_number }}" > /dev/null
+          git push -f origin HEAD:ci-logs
