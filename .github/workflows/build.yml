@@ -73,8 +73,12 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           set -o pipefail
-          export KEYSTORE_PASSWORD="$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d ' \r\n')"
-          : > build.log
+          RAW="$KEYSTORE_PASSWORD"
+          # Accept the password even if extra text from the .txt file was pasted with it.
+          PW="$(printf '%s' "$RAW" | grep -oE '[A-Za-z0-9]{24}' | head -1)"
+          [ -z "$PW" ] && PW="$(printf '%s' "$RAW" | tr -d ' \r\n')"
+          export KEYSTORE_PASSWORD="$PW"
+          { echo "secret length: ${#RAW}, using length: ${#PW}, check: $(printf '%s' "$PW" | sha256sum | cut -c1-8)"; } > build.log
           gradle :app:assembleRelease -PversionCode=$VERSION_CODE --stacktrace --no-daemon 2>&1 | tee -a build.log
           mkdir -p out
           cp app/build/outputs/apk/release/app-release.apk "out/CGAdmin-v1.0.${VERSION_CODE}.apk"
