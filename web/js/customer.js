@@ -461,8 +461,13 @@ async function pagePay() {
       <h3><span class="num">1</span> Scan and pay ${inr(total)}</h3>
       <div class="qr-box">${st.qrImage ? imgTag(st.qrImage, "") : `<div class="qr-empty">The owner hasn't added a payment QR yet.<br>Add it in Admin → Settings.</div>`}</div>
       ${st.upiId ? `<div class="upi"><span class="muted">UPI ID</span><code>${esc(st.upiId)}</code><button class="link-btn" id="copy">${ic("copy")} Copy</button></div>` : ""}
-      ${upi ? `<a class="btn soft mt12" href="${upi}">Pay with a UPI app ${ic("ext")}</a>` : ""}
-      <p class="tiny dim center mt8">Add booking ID <b>${d.code}</b> in the payment note if you can.</p>
+      ${st.qrImage ? `<a class="btn soft mt12" id="saveqr" download="ConsoleGaming-QR.png">${ic("upload")} Save QR to gallery</a>` : ""}
+      <ol class="pay-steps">
+        <li>Tap <b>Save QR to gallery</b> (or take a screenshot).</li>
+        <li>Open PhonePe, GPay or Paytm → <b>Scan QR</b> → pick the QR from your <b>gallery</b>.</li>
+        <li>Pay <b>${inr(total)}</b>${st.upiId ? `, or send to the UPI ID above` : ""}. Add <b>${d.code}</b> in the note if you can.</li>
+      </ol>
+      ${upi && st.upiIntent ? `<a class="btn ghost mt8" href="${upi}">Pay with a UPI app ${ic("ext")}</a>` : ""}
     </div>
     <div class="card">
       <h3><span class="num">2</span> Payment done? Attach the screenshot</h3>
@@ -476,7 +481,10 @@ async function pagePay() {
     <div class="pad-bottom"></div>
   </div>
   <div class="bottombar"><div class="wrap"><div class="amt"><small>To pay</small><b>${inr(total)}</b></div><button class="btn green" id="submit" ${S.files._pay ? "" : "disabled"}>Submit booking</button></div></div>`;
-  hydrateImages(app);
+  hydrateImages(app).then(() => {
+    const img = $(".qr-box img"), a = $("#saveqr");
+    if (img && a && img.src) a.href = img.src;
+  });
   enterOnce();
 
   $("#copy") && ($("#copy").onclick = () => { navigator.clipboard?.writeText(st.upiId); toast("UPI ID copied", "ok"); });

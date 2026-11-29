@@ -463,3 +463,6 @@ footer a{color:var(--muted);font-weight:600}
   #games .games-group+.games-group{margin-left:16px}
   #games .games{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+.pay-steps{margin:14px 0 0;padding:12px 14px 12px 32px;background:var(--surface2);border-radius:12px;font-size:13.5px;color:var(--text)}
+.pay-steps li{margin:3px 0}
