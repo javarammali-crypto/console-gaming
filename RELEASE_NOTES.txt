@@ -1,1 +1,1 @@
-WhatsApp buttons now ask whether to open WhatsApp or WhatsApp Business.
+Revenue now counts cash-at-pickup bookings only after the cash is received. Dashboard shows cash still to collect.

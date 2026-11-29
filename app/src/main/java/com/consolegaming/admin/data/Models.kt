@@ -122,7 +122,9 @@ data class Booking(
     val paymentMode: String = "upi", val cashDue: Boolean = false,
 ) {
     val isLive get() = status == Status.CONFIRMED || status == Status.ACTIVE || status == Status.RETURNED
-    val revenue: Int get() = if (isLive) total + (if (returnInfo?.collected == true) returnInfo.charges else 0) else 0
+    /** Money actually received: cash-at-pickup bookings count only after the cash is marked received. */
+    val revenue: Int get() = if (isLive) (if (cashDue) 0 else total) + (if (returnInfo?.collected == true) returnInfo.charges else 0) else 0
+    val cashPending: Int get() = if (cashDue && (status == Status.CONFIRMED || status == Status.ACTIVE)) total else 0
     val customerKey get() = uid.ifEmpty { "ph:$phone" }
 
     /** Overdue / due today / pickup flags, same as the website. */

@@ -109,7 +109,10 @@ fun HomeScreen(vm: AdminViewModel, pad: PaddingValues, onOpen: (String) -> Unit,
             CGCard(color = C.Ink, border = C.Ink, padding = 18.dp) {
                 Text("Total revenue", color = Color(0xFFAAB3C2), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 AnimatedNumber(rev, true, 32.sp, Color.White)
-                Text("${inr(revM)} this month · confirmed bookings + extra charges", color = Color(0xFFAAB3C2), fontSize = 12.5.sp)
+                Text("${inr(revM)} this month · money received", color = Color(0xFFAAB3C2), fontSize = 12.5.sp)
+                val pendingCash = bookings.sumOf { it.cashPending }
+                if (pendingCash > 0) Text("+ ${inr(pendingCash)} cash still to collect", color = Color(0xFF7EE2A8), fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp).noRipple { onFilter("cash") })
             }
         }
         item {
