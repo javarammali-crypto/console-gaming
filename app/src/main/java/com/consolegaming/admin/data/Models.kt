@@ -284,3 +284,12 @@ data class Customer(
     val last get() = bookings.maxOfOrNull { it.createdAt } ?: 0L
     val hasOverdue get() = bookings.any { it.isOverdue }
 }
+
+/** Dates the owner closed for bookings (stored in settings/blocks). From and To are both blocked. */
+data class Block(val id: String, val from: String, val to: String, val reason: String) {
+    val days: List<String> get() = D.range(from, D.add(to, 1))
+    fun toMap(): Map<String, Any?> = mapOf("id" to id, "from" to from, "to" to to, "reason" to reason)
+    companion object {
+        fun from(m: Map<String, Any?>) = Block(m["id"].str(), m["from"].str(), m["to"].str(), m["reason"].str())
+    }
+}

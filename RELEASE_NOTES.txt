@@ -1,1 +1,1 @@
-First release of CG Admin.
+New: Block dates. Close any days for bookings from the Home screen; the website shows them as booked.

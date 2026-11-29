@@ -60,6 +60,8 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
     val settings: StateFlow<Settings> = _settings.asStateFlow()
     private val _coupons = MutableStateFlow<List<Coupon>>(emptyList())
     val coupons: StateFlow<List<Coupon>> = _coupons.asStateFlow()
+    private val _blocks = MutableStateFlow<List<com.consolegaming.admin.data.Block>>(emptyList())
+    val blocks: StateFlow<List<com.consolegaming.admin.data.Block>> = _blocks.asStateFlow()
     private val _users = MutableStateFlow<List<Map<String, Any?>>>(emptyList())
     private val _loaded = MutableStateFlow(false)
     val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
@@ -107,6 +109,7 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
         listeners += repo.listenSettings { _settings.value = it }
         listeners += repo.listenCoupons { _coupons.value = it }
         listeners += repo.listenUsers { _users.value = it }
+        listeners += repo.listenBlocks { _blocks.value = it }
     }
 
     private fun stopListening() { listeners.forEach { it.remove() }; listeners.clear() }

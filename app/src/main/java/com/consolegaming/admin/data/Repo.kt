@@ -141,6 +141,26 @@ class Repo(private val context: Context) {
         db.collection("bookings").document(id).set(b).await()
     }
 
+    // ---------------- blocked dates ----------------
+    private val blocksDoc get() = db.collection("settings").document("blocks")
+
+    fun listenBlocks(onChange: (List<Block>) -> Unit): ListenerRegistration =
+        blocksDoc.addSnapshotListener { snap, _ ->
+            onChange(snap?.get("list").asList().map { Block.from(it.asMap()) }.sortedBy { it.from })
+        }
+
+    /** Marks the days as booked on the website. Fails if a customer booking already holds any of them. */
+    suspend fun addBlock(from: String, to: String, reason: String) {
+        val b = Block("blk" + System.currentTimeMillis().toString(36), from, to, reason)
+        addLocks("block:" + b.id, b.days)
+        blocksDoc.set(mapOf("list" to FieldValue.arrayUnion(b.toMap())), com.google.firebase.firestore.SetOptions.merge()).await()
+    }
+
+    suspend fun removeBlock(b: Block) {
+        releaseLocks("block:" + b.id, b.days)
+        blocksDoc.update("list", FieldValue.arrayRemove(b.toMap())).await()
+    }
+
     // ---------------- settings & coupons ----------------
     suspend fun saveSettings(s: Settings) { db.collection("settings").document("main").set(s.toMap()).await() }
     suspend fun saveCoupon(c: Coupon) { db.collection("coupons").document(c.code).set(c.toMap()).await() }

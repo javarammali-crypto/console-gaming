@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -74,6 +75,8 @@ fun HomeScreen(vm: AdminViewModel, pad: PaddingValues, onOpen: (String) -> Unit,
     val customers by vm.customers.collectAsState()
     val ctx = LocalContext.current
     var offline by remember { mutableStateOf(false) }
+    var blocking by remember { mutableStateOf(false) }
+    val blocks by vm.blocks.collectAsState()
     val t = D.today()
     val live = bookings.filter { it.isLive }
     val rev = live.sumOf { it.revenue }
@@ -121,7 +124,11 @@ fun HomeScreen(vm: AdminViewModel, pad: PaddingValues, onOpen: (String) -> Unit,
                 Kpi("Customers", customers.count { it.bookings.isNotEmpty() }, "avg ${inr(if (live.isEmpty()) 0 else rev / live.size)} per booking", Modifier.weight(1f))
             }
         }
-        item { CGCard { AvailabilityCalendar(bookings, onOpen) } }
+        item { CGCard { AvailabilityCalendar(bookings, onOpen, blocks) { blocking = true } } }
+        item {
+            GhostButton(if (blocks.any { it.to >= t }) "Blocked dates (${blocks.count { it.to >= t }})" else "Block dates (no bookings)",
+                Modifier.fillMaxWidth(), Icons.Outlined.Block) { blocking = true }
+        }
         item { SectionLabel("Next 14 days") }
         if (upcoming.isEmpty()) item { EmptyState(Icons.Outlined.CalendarMonth, "No pickups or returns in the next 14 days.") }
         items(upcoming, key = { "u" + it.first.id }) { (b, d) ->
@@ -149,6 +156,7 @@ fun HomeScreen(vm: AdminViewModel, pad: PaddingValues, onOpen: (String) -> Unit,
         item { Text("CG Admin ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
     }
     if (offline) OfflineBookingSheet(vm) { offline = false }
+    if (blocking) BlockDatesSheet(vm) { blocking = false }
 }
 
 @Composable
@@ -176,7 +184,8 @@ private fun Kpi(label: String, value: Int, sub: String, modifier: Modifier) {
 }
 
 @Composable
-fun AvailabilityCalendar(bookings: List<Booking>, onOpen: (String) -> Unit) {
+fun AvailabilityCalendar(bookings: List<Booking>, onOpen: (String) -> Unit, blocks: List<com.consolegaming.admin.data.Block> = emptyList(), onBlockTap: () -> Unit = {}) {
+    val blocked = remember(blocks) { blocks.flatMap { it.days }.toSet() }
     var month by remember { mutableStateOf(LocalDate.now().withDayOfMonth(1)) }
     val today = D.today()
     val map = remember(bookings) {
@@ -205,7 +214,9 @@ fun AvailabilityCalendar(bookings: List<Booking>, onOpen: (String) -> Unit) {
                     if (i in 1..count) {
                         val d = month.withDayOfMonth(i).toString()
                         val hit = map[d]
+                        val isBlocked = d in blocked
                         val (fg, bg) = when {
+                            isBlocked -> C.Muted to Color(0xFFE3E6EB)
                             hit == null -> C.Ink to Color.Transparent
                             hit.second -> Color.White to C.Red
                             else -> statusColors(hit.first.status)
@@ -214,7 +225,7 @@ fun AvailabilityCalendar(bookings: List<Booking>, onOpen: (String) -> Unit) {
                         Box(
                             Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(bgAnim)
                                 .let { if (d == today) it.border(1.5.dp, C.Blue, RoundedCornerShape(10.dp)) else it }
-                                .let { m -> if (hit != null) m.noRipple { onOpen(hit.first.id) } else m },
+                                .let { m -> if (isBlocked) m.noRipple(onBlockTap) else if (hit != null) m.noRipple { onOpen(hit.first.id) } else m },
                             contentAlignment = Alignment.Center,
                         ) { Text("$i", color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                     }
@@ -223,7 +234,7 @@ fun AvailabilityCalendar(bookings: List<Booking>, onOpen: (String) -> Unit) {
         }
     }
     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Legend(C.AmberSoft, "Verify"); Legend(C.BlueSoft, "Confirmed"); Legend(C.PurpleSoft, "With customer"); Legend(C.Red, "Overdue")
+        Legend(C.AmberSoft, "Verify"); Legend(C.BlueSoft, "Confirmed"); Legend(C.PurpleSoft, "With customer"); Legend(C.Red, "Overdue"); Legend(Color(0xFFE3E6EB), "Blocked")
     }
 }
 

@@ -447,3 +447,51 @@ fun OfflineBookingSheet(vm: AdminViewModel, onDismiss: () -> Unit) {
         }
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BlockDatesSheet(vm: AdminViewModel, onDismiss: () -> Unit) {
+    val blocks by vm.blocks.collectAsState()
+    var from by remember { mutableStateOf(D.today()) }
+    var to by remember { mutableStateOf(D.today()) }
+    var reason by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val n = D.diff(from, to) + 1
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = C.Surface) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
+            Text("Block dates", style = MaterialTheme.typography.titleLarge)
+            Text("Customers will see these days as booked on the website. Both dates are included.", color = C.Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DateField("From", from, Modifier.weight(1f)) { from = it; if (to < it) to = it }
+                DateField("To", to, Modifier.weight(1f)) { to = it }
+            }
+            Field("Reason (only you see this)", reason, { reason = it }, placeholder = "e.g. Personal use, travelling")
+            CGButton(if (n >= 1) "Block $n day${if (n == 1) "" else "s"}" else "Pick valid dates", Modifier.fillMaxWidth().padding(top = 16.dp),
+                enabled = n >= 1, busy = busy) {
+                busy = true
+                vm.run("Dates blocked", {
+                    try { vm.repo.addBlock(from, to, reason.trim()) }
+                    catch (e: DatesTaken) { throw Exception("A customer booking already holds some of those dates") }
+                }) { busy = false; if (it) reason = "" }
+            }
+            val current = blocks.filter { it.to >= D.today() }
+            if (current.isNotEmpty()) {
+                SectionLabel("Blocked now")
+                current.forEach { b ->
+                    CGCard(Modifier.padding(bottom = 10.dp), padding = 14.dp) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(if (b.from == b.to) D.long(b.from) else "${D.short(b.from)} – ${D.short(b.to)}", style = MaterialTheme.typography.titleSmall)
+                                Text("${b.days.size} day${if (b.days.size == 1) "" else "s"}${if (b.reason.isNotEmpty()) " · " + b.reason else ""}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            androidx.compose.material3.TextButton(onClick = { vm.run("Unblocked", { vm.repo.removeBlock(b) }) }) {
+                                Text("Unblock", color = C.Red, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
