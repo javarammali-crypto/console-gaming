@@ -161,7 +161,7 @@ private fun NotAdminScreen(s: Session.NotAdmin, onRetry: () -> Unit, onSignOut: 
 @Composable
 private fun MainShell(vm: AdminViewModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
-    var bookingFilter by rememberSaveable { mutableStateOf("action") }
+    var bookingFilter by rememberSaveable { mutableStateOf("all") }
     var openBooking by remember { mutableStateOf<String?>(null) }
     val bookings by vm.bookings.collectAsState()
     val snackbar = remember { SnackbarHostState() }

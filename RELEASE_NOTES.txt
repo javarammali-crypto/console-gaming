@@ -1,1 +1,1 @@
-New: Block dates. Close any days for bookings from the Home screen; the website shows them as booked.
+Bookings tab now shows all bookings, with one Filter button. Customers are matched by mobile number, so offline and website bookings with the same number merge.

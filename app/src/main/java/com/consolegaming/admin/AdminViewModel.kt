@@ -71,18 +71,28 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
     val toast = _toast.asSharedFlow()
     fun toast(msg: String) { _toast.tryEmit(msg) }
 
+    /**
+     * One customer per mobile number. Offline bookings, website bookings and the customer's
+     * saved profile all merge when the 10-digit mobile matches. A website account without a
+     * mobile yet falls back to its login ID.
+     */
     val customers: StateFlow<List<Customer>> = combine(_users, _bookings) { users, bookings ->
+        fun phoneKey(p: String) = p.filter { it.isDigit() }.takeLast(10).takeIf { it.length == 10 }
         val out = linkedMapOf<String, Customer>()
+        val uidToKey = mutableMapOf<String, String>()
         users.forEach { u ->
             val uid = u["uid"].str(); if (uid.isEmpty()) return@forEach
-            out[uid] = Customer(uid, u["name"].str(), u["phone"].str(), u["email"].str(),
-                u["fields"].asMap().mapValues { it.value.str() }, u["files"].asMap().mapValues { it.value.str() }, emptyList())
+            val k = phoneKey(u["phone"].str()) ?: "uid:$uid"
+            uidToKey[uid] = k
+            val prev = out[k]
+            out[k] = Customer(k, prev?.name?.ifEmpty { null } ?: u["name"].str(), phoneKey(u["phone"].str()) ?: "", u["email"].str(),
+                u["fields"].asMap().mapValues { it.value.str() }, u["files"].asMap().mapValues { it.value.str() }, prev?.bookings ?: emptyList())
         }
         bookings.forEach { b ->
-            val k = b.customerKey
-            val c = out[k] ?: Customer(k, b.customerName, b.phone, b.email, b.fields, b.files, emptyList())
-            out[k] = c.copy(name = c.name.ifEmpty { b.customerName }, bookings = c.bookings + b,
-                fields = c.fields.ifEmpty { b.fields })
+            val k = phoneKey(b.phone) ?: uidToKey[b.uid] ?: "uid:${b.uid}"
+            val c = out[k] ?: Customer(k, b.customerName, phoneKey(b.phone) ?: "", b.email, b.fields, b.files, emptyList())
+            out[k] = c.copy(name = c.name.ifEmpty { b.customerName }, email = c.email.ifEmpty { b.email },
+                bookings = c.bookings + b, fields = c.fields.ifEmpty { b.fields }, files = c.files.ifEmpty { b.files })
         }
         out.values.sortedByDescending { it.last }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())

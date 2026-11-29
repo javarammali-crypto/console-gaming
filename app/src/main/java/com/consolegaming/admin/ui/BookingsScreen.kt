@@ -1,6 +1,14 @@
 package com.consolegaming.admin.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,6 +42,7 @@ import com.consolegaming.admin.data.Booking
 import com.consolegaming.admin.data.Status
 
 val FILTERS: List<Triple<String, String, (Booking) -> Boolean>> = listOf(
+    Triple("all", "All bookings") { _: Booking -> true },
     Triple("action", "Needs action") { b: Booking -> b.status == Status.PAYMENT || b.isOverdue || b.pickupToday || b.pickupMissed || b.dueToday },
     Triple("verify", "Verify payment") { b: Booking -> b.status == Status.PAYMENT },
     Triple("overdue", "Overdue") { b: Booking -> b.isOverdue },
@@ -41,7 +50,6 @@ val FILTERS: List<Triple<String, String, (Booking) -> Boolean>> = listOf(
     Triple("active", "With customer") { b: Booking -> b.status == Status.ACTIVE },
     Triple("returned", "Returned") { b: Booking -> b.status == Status.RETURNED },
     Triple("closed", "Cancelled / rejected") { b: Booking -> b.status == Status.CANCELLED || b.status == Status.REJECTED },
-    Triple("all", "All") { _: Booking -> true },
 )
 
 @Composable
@@ -68,16 +76,23 @@ fun BookingsScreen(vm: AdminViewModel, pad: PaddingValues, filter: String, onFil
             )
         }
         item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(FILTERS, key = { it.first }) { (k, label, fn) ->
-                    FilterChip(
-                        selected = filter == k, onClick = { onFilter(k) },
-                        label = { Text("$label  ${bookings.count(fn)}", fontWeight = FontWeight.SemiBold) },
-                        shape = RoundedCornerShape(50),
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = C.Ink, selectedLabelColor = Color.White,
-                            containerColor = C.Surface, labelColor = C.Muted),
-                        border = FilterChipDefaults.filterChipBorder(true, filter == k, borderColor = C.Line, selectedBorderColor = C.Ink),
-                    )
+            var menu by remember { mutableStateOf(false) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (filter == "all") "${list.size} bookings" else "${f.second} · ${list.size}",
+                    style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                if (filter != "all") TextButton(onClick = { onFilter("all") }) { Text("Clear") }
+                Box {
+                    CGButton(if (filter == "all") "Filter" else "Filtered", icon = Icons.Outlined.FilterList, height = 40.dp,
+                        color = if (filter == "all") C.Surface else C.Ink, content = if (filter == "all") C.Ink else Color.White,
+                        border = if (filter == "all") C.Line else null) { menu = true }
+                    DropdownMenu(menu, { menu = false }, containerColor = C.Surface) {
+                        FILTERS.forEach { (k, label, fn) ->
+                            DropdownMenuItem(
+                                text = { Text("$label  (${bookings.count(fn)})", fontWeight = if (k == filter) FontWeight.Bold else FontWeight.Normal, color = if (k == filter) C.Blue else C.Ink) },
+                                onClick = { onFilter(k); menu = false },
+                            )
+                        }
+                    }
                 }
             }
         }
