@@ -122,6 +122,7 @@ fun BookingFlags(b: Booking) {
         if (b.dueToday) Flag("RETURN TODAY", C.Amber, C.AmberSoft)
         if (b.pickupToday) Flag("PICKUP TODAY", C.Blue, C.BlueSoft)
         if (b.pickupMissed) Flag("PICKUP PENDING", C.Amber, C.AmberSoft)
+        if (b.cashDue && b.status != Status.CANCELLED && b.status != Status.REJECTED) Flag("CASH DUE", C.Green, C.GreenSoft)
     }
 }
 

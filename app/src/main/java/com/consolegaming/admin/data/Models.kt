@@ -118,6 +118,8 @@ data class Booking(
     val files: Map<String, String>, val paymentUpload: String, val utr: String,
     val status: Status, val createdAt: Long, val termsAcceptedAt: Long,
     val adminNote: String, val returnInfo: ReturnInfo?, val history: List<Map<String, Any?>>,
+    /** "upi" (default), "cash" (already paid in cash) or "cash_pickup" (pays cash on pickup day). */
+    val paymentMode: String = "upi", val cashDue: Boolean = false,
 ) {
     val isLive get() = status == Status.CONFIRMED || status == Status.ACTIVE || status == Status.RETURNED
     val revenue: Int get() = if (isLive) total + (if (returnInfo?.collected == true) returnInfo.charges else 0) else 0
@@ -149,6 +151,7 @@ data class Booking(
             termsAcceptedAt = m["termsAcceptedAt"].num().toLong(), adminNote = m["adminNote"].str(),
             returnInfo = ReturnInfo.from(m["returnInfo"].asMap()),
             history = m["history"].asList().map { it.asMap() },
+            paymentMode = m["paymentMode"].str().ifEmpty { "upi" }, cashDue = m["cashDue"].bool(),
         )
     }
 }

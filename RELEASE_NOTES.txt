@@ -1,1 +1,1 @@
-Bookings tab now shows all bookings, with one Filter button. Customers are matched by mobile number, so offline and website bookings with the same number merge.
+Offline booking: finds existing customers as you type, and a Cash at pickup option with a CASH DUE reminder.

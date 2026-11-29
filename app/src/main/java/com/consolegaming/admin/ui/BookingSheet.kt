@@ -1,6 +1,7 @@
 package com.consolegaming.admin.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -141,6 +142,15 @@ private fun Detail(vm: AdminViewModel, b: Booking, onMode: (Mode) -> Unit, onDis
         }
     }
 
+    if (b.cashDue && b.status != Status.CANCELLED && b.status != Status.REJECTED) {
+        CGCard(Modifier.padding(top = 12.dp), color = C.GreenSoft, border = Color(0xFFB6E3C8)) {
+            Text("Cash at pickup: collect ${inr(b.total)}", color = Color(0xFF0C6A35), fontWeight = FontWeight.Bold)
+            CGButton("Cash received", Modifier.fillMaxWidth().padding(top = 10.dp), Icons.Outlined.Check, color = C.Green) {
+                vm.run("Cash marked as received", { vm.repo.updateBooking(b.id, mapOf("cashDue" to false, "paymentMode" to "cash", "cashReceivedAt" to System.currentTimeMillis())) })
+            }
+        }
+    }
+
     // ---- actions ----
     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (b.status) {
@@ -151,8 +161,11 @@ private fun Detail(vm: AdminViewModel, b: Booking, onMode: (Mode) -> Unit, onDis
                 GhostButton("Reject", Modifier.weight(1f), Icons.Outlined.Close) { onMode(Mode.Reason(Status.REJECTED)) }
             }
             Status.CONFIRMED -> {
-                CGButton("Mark handed over", Modifier.fillMaxWidth(), Icons.Outlined.Inventory2, busy = busy) {
-                    busy = true; vm.run("Marked as with customer", { vm.repo.setStatus(b, Status.ACTIVE, mapOf("handedOverAt" to System.currentTimeMillis())) }) { busy = false }
+                CGButton(if (b.cashDue) "Handed over + cash received" else "Mark handed over", Modifier.fillMaxWidth(), Icons.Outlined.Inventory2, busy = busy) {
+                    busy = true
+                    val extra = mutableMapOf<String, Any?>("handedOverAt" to System.currentTimeMillis())
+                    if (b.cashDue) { extra["cashDue"] = false; extra["paymentMode"] = "cash"; extra["cashReceivedAt"] = System.currentTimeMillis() }
+                    vm.run("Marked as with customer", { vm.repo.setStatus(b, Status.ACTIVE, extra) }) { busy = false }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     GhostButton("Change dates", Modifier.weight(1f), Icons.Outlined.DateRange) { onMode(Mode.Extend) }
@@ -181,7 +194,8 @@ private fun Detail(vm: AdminViewModel, b: Booking, onMode: (Mode) -> Unit, onDis
         KV("Days", "${b.days}")
         KV("Rent", inr(b.baseAmount))
         if (b.discount > 0) KV("Coupon ${b.couponCode}", "− ${inr(b.discount)}", vColor = C.Green)
-        KV("Paid", inr(b.total), bold = true)
+        KV(if (b.cashDue) "To collect (cash)" else "Paid", inr(b.total), bold = true)
+        if (b.paymentMode != "upi") KV("Payment", if (b.cashDue) "Cash at pickup · pending" else "Cash · received")
         if (b.utr.isNotEmpty()) KV("UTR", b.utr)
         KV("Mobile", b.phone)
         if (b.email.isNotEmpty()) KV("Email", b.email)
@@ -390,6 +404,13 @@ fun OfflineBookingSheet(vm: AdminViewModel, onDismiss: () -> Unit) {
     var active by remember { mutableStateOf(false) }
     var address by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var payMode by remember { mutableStateOf("cash_pickup") }   // "paid" or "cash_pickup"
+    var picked by remember { mutableStateOf<String?>(null) }
+    val customers by vm.customers.collectAsState()
+    val q = (if (phone.length >= 3) phone else name.trim()).lowercase()
+    val suggestions = if (q.length < 2 || picked != null) emptyList() else customers.filter { c ->
+        c.phone.contains(q) || c.name.lowercase().contains(q)
+    }.take(5)
     val bundle = settings.bundle(bundleId)
     val days = D.diff(start, end)
     val auto = if (days > 0 && bundle != null) calcPrice(bundle.tiers, days, settings.capAtNextTier).total else 0
@@ -399,8 +420,23 @@ fun OfflineBookingSheet(vm: AdminViewModel, onDismiss: () -> Unit) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
             Text("Offline booking", style = MaterialTheme.typography.titleLarge)
             Text("For walk-in or phone bookings. Blocks the dates on the website too.", color = C.Muted)
-            Field("Customer name", name, { name = it })
-            Field("Mobile", phone, { phone = it.filter(Char::isDigit).takeLast(10) }, phone = true)
+            Field("Customer name", name, { name = it; picked = null }, placeholder = "Type a name or mobile to find a customer")
+            Field("Mobile", phone, { phone = it.filter(Char::isDigit).takeLast(10); picked = null }, phone = true)
+            AnimatedVisibility(suggestions.isNotEmpty()) {
+                Column(Modifier.padding(top = 8.dp)) {
+                    Text("Existing customers", style = MaterialTheme.typography.labelMedium)
+                    suggestions.forEach { c ->
+                        CGCard(Modifier.padding(top = 6.dp), padding = 12.dp, onClick = {
+                            name = c.name; phone = c.phone; picked = c.key
+                            address = c.fields["address"].orEmpty().ifEmpty { c.bookings.firstNotNullOfOrNull { it.fields["address"]?.takeIf(String::isNotBlank) }.orEmpty() }
+                        }) {
+                            Text(c.name.ifEmpty { "—" }, fontWeight = FontWeight.Bold, color = C.Ink)
+                            Text("${c.phone} · ${c.count} booking${if (c.count == 1) "" else "s"}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            if (picked != null) Text("Details filled from the existing customer.", color = C.Green, fontSize = 12.5.sp, modifier = Modifier.padding(top = 6.dp))
             Text("Bundle", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = C.Ink, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 settings.bundles.forEach { bu ->
@@ -413,7 +449,15 @@ fun OfflineBookingSheet(vm: AdminViewModel, onDismiss: () -> Unit) {
                 DateField("Pickup", start, Modifier.weight(1f)) { start = it }
                 DateField("Return", end, Modifier.weight(1f)) { end = it }
             }
-            Field("Amount received (₹) · $days day${if (days == 1) "" else "s"}", amt, { amt = it.filter(Char::isDigit) }, number = true)
+            Text("Payment", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = C.Ink, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("cash_pickup" to "Cash at pickup", "paid" to "Already paid").forEach { (k, l) ->
+                    val on = payMode == k
+                    CGButton(l, Modifier.weight(1f), color = if (on) C.Ink else C.Surface, content = if (on) Color.White else C.Ink,
+                        border = if (on) null else C.Line, height = 44.dp) { payMode = k }
+                }
+            }
+            Field((if (payMode == "paid") "Amount received (₹)" else "Amount to collect (₹)") + " · $days day${if (days == 1) "" else "s"}", amt, { amt = it.filter(Char::isDigit) }, number = true)
             SwitchRow("Already with customer", active, "Off = confirmed, not picked up yet") { active = it }
             Field("Address / notes", address, { address = it }, singleLine = false, minLines = 2)
             CGButton("Save booking", Modifier.fillMaxWidth().padding(top = 16.dp), busy = busy) {
@@ -435,6 +479,7 @@ fun OfflineBookingSheet(vm: AdminViewModel, onDismiss: () -> Unit) {
                                     "email" to "", "bundleId" to bundle.id, "bundleName" to bundle.name, "start" to start, "end" to end,
                                     "days" to days, "baseAmount" to total, "priceRule" to "offline", "couponCode" to "", "discount" to 0,
                                     "total" to total, "fields" to mapOf("address" to address.trim()), "status" to st.key,
+                                    "paymentMode" to (if (payMode == "paid" || active) "cash" else "cash_pickup"), "cashDue" to (payMode == "cash_pickup" && !active),
                                     "createdAt" to now, "updatedAt" to now,
                                     "history" to listOf(mapOf("at" to now, "status" to st.key, "by" to "admin", "note" to "offline booking")),
                                 ), start, end)
