@@ -65,11 +65,13 @@ jobs:
         if: steps.gs.outputs.ok == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "Signing key found."
+            { echo "keystore bytes: $(wc -c < "$RUNNER_TEMP/release.jks")"; echo "keystore sha256: $(sha256sum "$RUNNER_TEMP/release.jks" | cut -c1-16)"; echo "password length: ${#KEYSTORE_PASSWORD}"; } | tee keydiag.txt
           elif [ "$PUBLISH" = "true" ]; then
             echo "::error::KEYSTORE_BASE64 secret is missing (Settings > Secrets and variables > Actions)."
             exit 1
@@ -83,7 +85,9 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           set -o pipefail
-          gradle :app:assembleRelease -PversionCode=$VERSION_CODE --stacktrace --no-daemon 2>&1 | tee build.log
+          export KEYSTORE_PASSWORD="$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d ' \r\n')"
+          cat keydiag.txt 2>/dev/null > build.log || true
+          gradle :app:assembleRelease -PversionCode=$VERSION_CODE --stacktrace --no-daemon 2>&1 | tee -a build.log
           mkdir -p out
           cp app/build/outputs/apk/release/app-release.apk "out/CGAdmin-v1.0.${VERSION_CODE}.apk"
 
