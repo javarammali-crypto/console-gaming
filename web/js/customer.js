@@ -172,7 +172,7 @@ function pageHome() {
     <footer><div class="foot-links"><button data-sec="bundles">Prices</button><button data-sec="faq">FAQ</button><a href="#/terms">Terms</a>${S.user ? `<a href="#/bookings">My bookings</a>` : ""}</div>© ${new Date().getFullYear()} ${esc(st.businessName)}</footer>
     <div class="pad-bottom"></div>
   </div>
-  ${st.whatsapp ? `<a class="wa-float" href="${waLink(st.whatsapp, "Hi! I want to rent a PS5")}" target="_blank" rel="noopener" aria-label="WhatsApp us">${ic("chat")}</a>` : ""}
+  ${st.whatsapp ? `<a class="wa-float" href="${waLink(st.whatsapp, "Hi! I want to rent a PS5")}" target="_blank" rel="noopener" aria-label="WhatsApp us">${ic("whatsapp")}</a>` : ""}
   <div class="bottombar"><div class="wrap"><div class="amt"><small>Starting from</small><b>${inr(minPerDay)}<span class="small muted">/day</span></b></div><a class="btn" href="#/book">Book now</a></div></div>`;
   $$("[data-book]").forEach(b => b.onclick = () => { location.hash = "#/book/" + b.dataset.book; });
   $$("[data-sec]").forEach(a => a.onclick = e => { e.preventDefault(); goSection(a.dataset.sec); });
@@ -234,7 +234,7 @@ function pageBook(bundleId) {
     <div class="wrap ${b.highlight ? "gta-on" : ""}">
       <div class="section" style="padding-top:18px">
         <h2>Book your PS5</h2>
-        <div class="seg mt12">${activeBundles().map(x => `<button data-b="${x.id}" class="${x.id === b.id ? "on" : ""} ${x.highlight ? "gta" : ""}">${x.highlight ? ic("star") : ic("gamepad")}${esc(x.name.replace("PS5 + ", ""))}</button>`).join("")}</div>
+        <div class="seg mt12">${activeBundles().map(x => `<button data-b="${x.id}" class="${x.id === b.id ? "on" : ""} ${x.highlight ? "gta" : ""}">${x.highlight ? ic("star") : ic("gamepad")}${esc(x.shortName || (/gta/i.test(x.name) ? "PS5 + GTA VI" : "PS5 + Games"))}</button>`).join("")}</div>
       </div>
       <div class="card mt12">
         <div class="datebox">
