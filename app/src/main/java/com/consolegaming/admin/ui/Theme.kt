@@ -13,6 +13,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
@@ -75,22 +76,11 @@ fun CGTheme(content: @Composable () -> Unit) {
 }
 
 /** Subtle springy press feedback used on cards and buttons. */
-fun Modifier.pressScale(interaction: MutableInteractionSource, pressed: Float = 0.97f): Modifier = this.then(
-    Modifier.graphicsLayerPress(interaction, pressed)
-)
-
-@Composable
-private fun pressValue(interaction: MutableInteractionSource, pressedScale: Float): Float {
+fun Modifier.pressScale(interaction: MutableInteractionSource, pressed: Float = 0.97f): Modifier = this.composed {
     val isPressed by interaction.collectIsPressedAsState()
     val s by animateFloatAsState(
-        if (isPressed) pressedScale else 1f,
+        if (isPressed) pressed else 1f,
         spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium), label = "press",
     )
-    return s
+    Modifier.graphicsLayer { scaleX = s; scaleY = s }
 }
-
-private fun Modifier.graphicsLayerPress(interaction: MutableInteractionSource, pressed: Float): Modifier =
-    androidx.compose.ui.composed {
-        val s = pressValue(interaction, pressed)
-        this.graphicsLayer { scaleX = s; scaleY = s }
-    }

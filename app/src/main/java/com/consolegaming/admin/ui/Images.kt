@@ -29,8 +29,12 @@ object Images {
 
     /** Shrinks a picked photo to a JPEG data URL under ~700 KB. */
     suspend fun compress(ctx: Context, uri: Uri, maxDim: Int = 1400): String = withContext(Dispatchers.IO) {
-        val src = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, uri)) { d, _, _ ->
-            d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        val src: Bitmap = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, uri)) { d, _, _ ->
+                d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+        } else {
+            ctx.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it) } ?: throw IllegalStateException("Couldn't read that image")
         }
         var dim = maxDim; var q = 80; var out: ByteArray
         while (true) {

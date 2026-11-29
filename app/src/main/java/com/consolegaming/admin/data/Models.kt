@@ -24,9 +24,9 @@ fun Any?.str(): String = when (this) {
 }
 fun Any?.bool(default: Boolean = false): Boolean = (this as? Boolean) ?: default
 @Suppress("UNCHECKED_CAST")
-fun Any?.map(): Map<String, Any?> = (this as? Map<String, Any?>) ?: emptyMap()
+fun Any?.asMap(): Map<String, Any?> = (this as? Map<String, Any?>) ?: emptyMap()
 @Suppress("UNCHECKED_CAST")
-fun Any?.list(): List<Any?> = (this as? List<Any?>) ?: emptyList()
+fun Any?.asList(): List<Any?> = (this as? List<Any?>) ?: emptyList()
 
 private val inrFmt: NumberFormat = NumberFormat.getIntegerInstance(Locale("en", "IN"))
 fun inr(v: Double): String = "₹" + inrFmt.format(Math.round(v))
@@ -101,7 +101,7 @@ data class ReturnInfo(
             if (m.isEmpty()) return null
             return ReturnInfo(
                 m["date"].str(), m["lateDays"].num().toInt(), m["lateFee"].num().toInt(),
-                m["damages"].list().map { it.map()["item"].str() to it.map()["amount"].num().toInt() },
+                m["damages"].asList().map { it.asMap()["item"].str() to it.asMap()["amount"].num().toInt() },
                 m["extra"].num().toInt(), m["extraNote"].str(), m["charges"].num().toInt(), m["notes"].str(), m["collected"].bool(),
             )
         }
@@ -141,14 +141,14 @@ data class Booking(
             start = m["start"].str(), end = m["end"].str(), days = m["days"].num().toInt(),
             baseAmount = m["baseAmount"].num().toInt(), couponCode = m["couponCode"].str(),
             discount = m["discount"].num().toInt(), total = m["total"].num().toInt(),
-            fields = m["fields"].map().mapValues { it.value.str() },
-            fieldLabels = m["fieldLabels"].map().mapValues { it.value.str() },
-            files = m["files"].map().mapValues { it.value.str() },
+            fields = m["fields"].asMap().mapValues { it.value.str() },
+            fieldLabels = m["fieldLabels"].asMap().mapValues { it.value.str() },
+            files = m["files"].asMap().mapValues { it.value.str() },
             paymentUpload = m["paymentUpload"].str(), utr = m["utr"].str(),
             status = Status.of(m["status"].str()), createdAt = m["createdAt"].num().toLong(),
             termsAcceptedAt = m["termsAcceptedAt"].num().toLong(), adminNote = m["adminNote"].str(),
-            returnInfo = ReturnInfo.from(m["returnInfo"].map()),
-            history = m["history"].list().map { it.map() },
+            returnInfo = ReturnInfo.from(m["returnInfo"].asMap()),
+            history = m["history"].asList().map { it.asMap() },
         )
     }
 }
@@ -173,9 +173,9 @@ data class Bundle(
         fun from(m: Map<String, Any?>) = Bundle(
             m["id"].str(), m["name"].str(), m["tagline"].str(), m["badge"].str(), m["highlight"].bool(),
             m["active"].bool(true), m["image"].str(), m["lateFeePerDay"].num().toInt(),
-            m["tiers"].map().mapNotNull { (k, v) -> k.toIntOrNull()?.let { it to v.num().toInt() } }.toMap(),
-            m["features"].list().map { it.str() },
-            m["games"].list().map { Game(it.map()["name"].str(), it.map()["image"].str()) },
+            m["tiers"].asMap().mapNotNull { (k, v) -> k.toIntOrNull()?.let { it to v.num().toInt() } }.toMap(),
+            m["features"].asList().map { it.str() },
+            m["games"].asList().map { Game(it.asMap()["name"].str(), it.asMap()["image"].str()) },
         )
     }
 }
@@ -191,7 +191,7 @@ data class FormField(
     companion object {
         fun from(m: Map<String, Any?>) = FormField(
             m["id"].str(), m["label"].str(), m["type"].str().ifEmpty { "text" }, m["required"].bool(),
-            m["enabled"].bool(true), m["locked"].bool(), m["placeholder"].str(), m["options"].list().map { it.str() },
+            m["enabled"].bool(true), m["locked"].bool(), m["placeholder"].str(), m["options"].asList().map { it.str() },
         )
         val TYPES = listOf(
             "text" to "Short text", "textarea" to "Long text", "tel" to "Mobile number", "email" to "Email",
@@ -237,11 +237,11 @@ data class Settings(
                 qrImage = s("qrImage", ""), heroImage = s("heroImage", ""),
                 maxDays = (d["maxDays"]?.num()?.toInt() ?: def.maxDays).coerceAtLeast(1),
                 capAtNextTier = d["capAtNextTier"]?.bool(true) ?: true,
-                bundles = d["bundles"]?.list()?.map { Bundle.from(it.map()) } ?: def.bundles,
-                formFields = d["formFields"]?.list()?.map { FormField.from(it.map()) } ?: def.formFields,
-                terms = d["terms"]?.list()?.map { it.str() } ?: def.terms,
-                faqs = d["faqs"]?.list()?.map { Faq(it.map()["q"].str(), it.map()["a"].str()) } ?: def.faqs,
-                damageCharges = d["damageCharges"]?.list()?.map { Damage(it.map()["item"].str(), it.map()["price"].str()) } ?: def.damageCharges,
+                bundles = d["bundles"]?.asList()?.map { Bundle.from(it.asMap()) } ?: def.bundles,
+                formFields = d["formFields"]?.asList()?.map { FormField.from(it.asMap()) } ?: def.formFields,
+                terms = d["terms"]?.asList()?.map { it.str() } ?: def.terms,
+                faqs = d["faqs"]?.asList()?.map { Faq(it.asMap()["q"].str(), it.asMap()["a"].str()) } ?: def.faqs,
+                damageCharges = d["damageCharges"]?.asList()?.map { Damage(it.asMap()["item"].str(), it.asMap()["price"].str()) } ?: def.damageCharges,
             )
         }
     }
@@ -267,7 +267,7 @@ data class Coupon(
         fun from(m: Map<String, Any?>) = Coupon(
             m["code"].str(), m["type"].str().ifEmpty { "percent" }, m["value"].num().toInt(), m["maxDiscount"].num().toInt(),
             m["minAmount"].num().toInt(), m["minDays"].num().toInt(), m["validFrom"].str(), m["validTo"].str(),
-            m["usageLimit"].num().toInt(), m["perUserLimit"].num().toInt(), m["bundles"].list().map { it.str() },
+            m["usageLimit"].num().toInt(), m["perUserLimit"].num().toInt(), m["bundles"].asList().map { it.str() },
             m["active"].bool(), m["usedCount"].num().toInt(), m["createdAt"].num().toLong(),
         )
     }

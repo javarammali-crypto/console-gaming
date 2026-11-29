@@ -258,5 +258,3 @@ private fun UpdateScreen(state: UpdateState.Required, onUpdate: () -> Unit) {
     }
 }
 
-@Composable
-fun rowSpacer() = Row(Modifier.fillMaxWidth()) {}

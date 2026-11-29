@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "558886117602",
+    "project_id": "console-gaming-bf98a",
+    "storage_bucket": "console-gaming-bf98a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:558886117602:android:49304a07f485f0baaffebb",
+        "android_client_info": {
+          "package_name": "com.consolegaming.admin"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "558886117602-jqut37i8n3b28iu3mla4rqun8bhj99qb.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD7r3DCmp5bRCso8gHt-smEV9E4mw2KJ2Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "558886117602-jqut37i8n3b28iu3mla4rqun8bhj99qb.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

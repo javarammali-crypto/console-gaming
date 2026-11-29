@@ -12,7 +12,7 @@ import com.consolegaming.admin.data.Defaults
 import com.consolegaming.admin.data.Repo
 import com.consolegaming.admin.data.Settings
 import com.consolegaming.admin.data.SignInCancelled
-import com.consolegaming.admin.data.map
+import com.consolegaming.admin.data.asMap
 import com.consolegaming.admin.data.str
 import com.consolegaming.admin.update.ReleaseInfo
 import com.consolegaming.admin.update.UpdateManager
@@ -70,19 +70,19 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
     fun toast(msg: String) { _toast.tryEmit(msg) }
 
     val customers: StateFlow<List<Customer>> = combine(_users, _bookings) { users, bookings ->
-        val map = linkedMapOf<String, Customer>()
+        val out = linkedMapOf<String, Customer>()
         users.forEach { u ->
             val uid = u["uid"].str(); if (uid.isEmpty()) return@forEach
-            map[uid] = Customer(uid, u["name"].str(), u["phone"].str(), u["email"].str(),
-                u["fields"].map().mapValues { it.value.str() }, u["files"].map().mapValues { it.value.str() }, emptyList())
+            out[uid] = Customer(uid, u["name"].str(), u["phone"].str(), u["email"].str(),
+                u["fields"].asMap().mapValues { it.value.str() }, u["files"].asMap().mapValues { it.value.str() }, emptyList())
         }
         bookings.forEach { b ->
             val k = b.customerKey
-            val c = map[k] ?: Customer(k, b.customerName, b.phone, b.email, b.fields, b.files, emptyList())
-            map[k] = c.copy(name = c.name.ifEmpty { b.customerName }, bookings = c.bookings + b,
+            val c = out[k] ?: Customer(k, b.customerName, b.phone, b.email, b.fields, b.files, emptyList())
+            out[k] = c.copy(name = c.name.ifEmpty { b.customerName }, bookings = c.bookings + b,
                 fields = c.fields.ifEmpty { b.fields })
         }
-        map.values.sortedByDescending { it.last }
+        out.values.sortedByDescending { it.last }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val listeners = mutableListOf<ListenerRegistration>()
@@ -138,14 +138,14 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Runs a write and reports success/failure as a snackbar. */
-    fun run(success: String? = null, block: suspend () -> Unit, after: () -> Unit = {}) {
+    fun run(success: String? = null, block: suspend () -> Unit, after: (ok: Boolean) -> Unit = {}) {
         viewModelScope.launch {
             try {
-                block(); success?.let { toast(it) }; after()
+                block(); success?.let { toast(it) }; after(true)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                toast(e.message ?: "Something went wrong")
+                toast(e.message ?: "Something went wrong"); after(false)
             }
         }
     }
