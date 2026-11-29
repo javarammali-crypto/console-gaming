@@ -70,6 +70,7 @@ private sealed interface Mode {
     data class Reason(val status: Status) : Mode
     data object Return : Mode
     data object Extend : Mode
+    data object EditDetails : Mode
     data class Image(val uploadId: String, val label: String) : Mode
 }
 
@@ -90,6 +91,7 @@ fun BookingSheet(vm: AdminViewModel, id: String, onDismiss: () -> Unit) {
                     is Mode.Reason -> ReasonForm(vm, b, m.status) { mode = Mode.Detail }
                     Mode.Return -> ReturnForm(vm, b) { mode = Mode.Detail }
                     Mode.Extend -> ExtendForm(vm, b) { mode = Mode.Detail }
+                    Mode.EditDetails -> EditDetailsForm(vm, b) { mode = Mode.Detail }
                     is Mode.Image -> {
                         BackRow(m.label) { mode = Mode.Detail }
                         AsyncDataImage(m.uploadId, Modifier.fillMaxWidth().aspectRatio(0.75f).clip(RoundedCornerShape(14.dp)), ContentScale.Fit) {
@@ -187,6 +189,10 @@ private fun Detail(vm: AdminViewModel, b: Booking, onMode: (Mode) -> Unit, onDis
     }
 
     CGCard(Modifier.padding(top = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Details", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            androidx.compose.material3.TextButton(onClick = { onMode(Mode.EditDetails) }) { Text("Edit name / mobile / details", fontWeight = FontWeight.SemiBold) }
+        }
         KV("Booking ID", b.id, bold = true)
         KV("Bundle", b.bundleName)
         KV("Pickup", D.long(b.start))
@@ -537,6 +543,34 @@ fun BlockDatesSheet(vm: AdminViewModel, onDismiss: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun EditDetailsForm(vm: AdminViewModel, b: Booking, onBack: () -> Unit) {
+    val settings by vm.settings.collectAsState()
+    val labels = settings.formFields.associate { it.id to it.label } + b.fieldLabels
+    var name by remember { mutableStateOf(b.customerName) }
+    var phone by remember { mutableStateOf(b.phone) }
+    var email by remember { mutableStateOf(b.email) }
+    val keys = remember { (b.fields.keys + listOf("address")).filter { it !in listOf("fullName", "phone") }.distinct() }
+    val values = remember { androidx.compose.runtime.mutableStateMapOf<String, String>().apply { keys.forEach { put(it, b.fields[it].orEmpty()) } } }
+    var busy by remember { mutableStateOf(false) }
+    BackRow("Edit details", onBack)
+    Field("Customer name", name, { name = it })
+    Field("Mobile", phone, { phone = it.filter(Char::isDigit).takeLast(10) }, phone = true)
+    Field("Email", email, { email = it.trim() })
+    keys.forEach { k -> Field(labels[k] ?: k, values[k].orEmpty(), { values[k] = it }, singleLine = k != "address", minLines = if (k == "address") 2 else 1) }
+    CGButton("Save changes", Modifier.fillMaxWidth().padding(top = 16.dp), busy = busy) {
+        when {
+            name.isBlank() -> vm.toast("Enter the customer's name")
+            phone.length != 10 -> vm.toast("Enter a 10-digit mobile number")
+            else -> {
+                busy = true
+                val f = b.fields.toMutableMap().apply { values.forEach { (k, v) -> put(k, v.trim()) }; if (containsKey("fullName")) put("fullName", name.trim()); if (containsKey("phone")) put("phone", phone) }
+                vm.run("Details updated", { vm.repo.updateBooking(b.id, mapOf("customerName" to name.trim(), "phone" to phone, "email" to email, "fields" to f)) }) { busy = false; if (it) onBack() }
+            }
         }
     }
 }

@@ -1,1 +1,1 @@
-Offline booking: finds existing customers as you type, and a Cash at pickup option with a CASH DUE reminder.
+Offline booking finds existing customers as you type, Cash at pickup option, and you can edit a booking's name, mobile and details.
