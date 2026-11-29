@@ -289,10 +289,25 @@ fun openUrl(ctx: Context, url: String) = runCatching {
 fun callPhone(ctx: Context, phone: String) = runCatching {
     ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:+91$phone")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
+/** Opens a WhatsApp chat. If both WhatsApp and WhatsApp Business are installed, asks which one to use. */
 fun whatsapp(ctx: Context, phone: String, text: String) {
     val p = phone.filter { it.isDigit() }
     val num = if (p.length == 10) "91$p" else p
-    openUrl(ctx, "https://wa.me/$num?text=" + Uri.encode(text))
+    val uri = Uri.parse("https://api.whatsapp.com/send?phone=$num&text=" + Uri.encode(text))
+    fun installed(pkg: String) = runCatching { ctx.packageManager.getPackageInfo(pkg, 0); true }.getOrDefault(false)
+    val apps = listOf("com.whatsapp" to "WhatsApp", "com.whatsapp.w4b" to "WhatsApp Business").filter { installed(it.first) }
+    fun open(pkg: String?) = runCatching {
+        ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).apply { if (pkg != null) setPackage(pkg) }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    when (apps.size) {
+        0 -> open(null)
+        1 -> open(apps[0].first)
+        else -> android.app.AlertDialog.Builder(ctx)
+            .setTitle("Open chat in")
+            .setItems(apps.map { it.second }.toTypedArray()) { _, i -> open(apps[i].first) }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
 }
 
 @Composable

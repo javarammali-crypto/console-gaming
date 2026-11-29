@@ -1,1 +1,1 @@
-Offline booking finds existing customers as you type, Cash at pickup option, and you can edit a booking's name, mobile and details.
+WhatsApp buttons now ask whether to open WhatsApp or WhatsApp Business.
