@@ -1,1 +1,1 @@
-Revenue now counts cash-at-pickup bookings only after the cash is received. Dashboard shows cash still to collect.
+New: Give refund on any paid booking (full, half or custom amount, by UPI/Cash/Bank), with optional cancel. Revenue goes down by the refund.

@@ -49,6 +49,7 @@ val FILTERS: List<Triple<String, String, (Booking) -> Boolean>> = listOf(
     Triple("upcoming", "Upcoming") { b: Booking -> b.status == Status.CONFIRMED },
     Triple("active", "With customer") { b: Booking -> b.status == Status.ACTIVE },
     Triple("cash", "Cash to collect") { b: Booking -> b.cashPending > 0 },
+    Triple("refunded", "Refunded") { b: Booking -> b.isRefunded },
     Triple("returned", "Returned") { b: Booking -> b.status == Status.RETURNED },
     Triple("closed", "Cancelled / rejected") { b: Booking -> b.status == Status.CANCELLED || b.status == Status.REJECTED },
 )

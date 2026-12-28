@@ -571,7 +571,7 @@ async function pageMyBookings() {
   app.innerHTML = `<div class="wrap"><div class="skeleton" style="height:120px;margin-top:20px"></div></div>`;
   const list = await S.store.myBookings(S.user.uid);
   const valid = list.filter(b => !["rejected", "cancelled"].includes(b.status));
-  const spent = valid.reduce((s, b) => s + (b.total || 0) + (b.returnInfo?.charges || 0), 0);
+  const spent = list.reduce((s, b) => s + (["rejected"].includes(b.status) || (b.status === "cancelled" && !b.refund) ? 0 : (b.total || 0) + (b.returnInfo?.charges || 0) - (b.refund?.amount || 0)), 0);
   const days = valid.reduce((s, b) => s + (b.days || 0), 0);
   app.innerHTML = `<div class="wrap">
     <div class="section" style="padding-top:18px">
@@ -606,6 +606,7 @@ function bookingSheet(b) {
       ${b.discount ? `<div class="line"><span class="muted">Coupon ${esc(b.couponCode)}</span><span class="green">− ${inr(b.discount)}</span></div>` : ""}
       <div class="line total"><span>Paid</span><span>${inr(b.total)}</span></div>
       ${r && r.charges ? `<div class="line"><span class="muted">Late / damage charges</span><span>${inr(r.charges)}</span></div>` : ""}
+      ${b.refund && b.refund.amount ? `<div class="line"><span class="muted">Refunded${b.refund.mode ? " by " + esc(b.refund.mode) : ""}</span><span class="green">${inr(b.refund.amount)}</span></div>` : ""}
     </div>
     ${b.adminNote ? `<div class="notice blue mt12">${esc(b.adminNote)}</div>` : ""}
     ${["confirmed", "payment_submitted"].includes(b.status) ? `<div class="card"><h3>${ic("pin")} Pickup</h3><p class="small">${esc(st.pickupAddress)}</p></div>` : ""}

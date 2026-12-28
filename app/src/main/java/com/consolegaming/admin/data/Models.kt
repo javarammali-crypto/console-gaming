@@ -120,10 +120,20 @@ data class Booking(
     val adminNote: String, val returnInfo: ReturnInfo?, val history: List<Map<String, Any?>>,
     /** "upi" (default), "cash" (already paid in cash) or "cash_pickup" (pays cash on pickup day). */
     val paymentMode: String = "upi", val cashDue: Boolean = false,
+    /** Money given back to the customer (0 = no refund). */
+    val refundAmount: Int = 0, val refundMode: String = "", val refundNote: String = "", val refundAt: Long = 0,
 ) {
+    val isRefunded get() = refundAmount > 0
+    /** Customer has actually paid something that could be refunded. */
+    val canRefund get() = !isRefunded && !cashDue && total > 0 &&
+        (status == Status.CONFIRMED || status == Status.ACTIVE || status == Status.RETURNED || status == Status.CANCELLED)
     val isLive get() = status == Status.CONFIRMED || status == Status.ACTIVE || status == Status.RETURNED
     /** Money actually received: cash-at-pickup bookings count only after the cash is marked received. */
-    val revenue: Int get() = if (isLive) (if (cashDue) 0 else total) + (if (returnInfo?.collected == true) returnInfo.charges else 0) else 0
+    val revenue: Int get() = when {
+        isLive -> (if (cashDue) 0 else total) + (if (returnInfo?.collected == true) returnInfo.charges else 0) - refundAmount
+        status == Status.CANCELLED && isRefunded -> maxOf(0, total - refundAmount)   // kept part of a cancelled booking
+        else -> 0
+    }
     val cashPending: Int get() = if (cashDue && (status == Status.CONFIRMED || status == Status.ACTIVE)) total else 0
     val customerKey get() = uid.ifEmpty { "ph:$phone" }
 
@@ -154,6 +164,8 @@ data class Booking(
             returnInfo = ReturnInfo.from(m["returnInfo"].asMap()),
             history = m["history"].asList().map { it.asMap() },
             paymentMode = m["paymentMode"].str().ifEmpty { "upi" }, cashDue = m["cashDue"].bool(),
+            refundAmount = m["refund"].asMap()["amount"].num().toInt(), refundMode = m["refund"].asMap()["mode"].str(),
+            refundNote = m["refund"].asMap()["note"].str(), refundAt = m["refund"].asMap()["at"].num().toLong(),
         )
     }
 }

@@ -71,6 +71,7 @@ private sealed interface Mode {
     data object Return : Mode
     data object Extend : Mode
     data object EditDetails : Mode
+    data object Refund : Mode
     data class Image(val uploadId: String, val label: String) : Mode
 }
 
@@ -92,6 +93,7 @@ fun BookingSheet(vm: AdminViewModel, id: String, onDismiss: () -> Unit) {
                     Mode.Return -> ReturnForm(vm, b) { mode = Mode.Detail }
                     Mode.Extend -> ExtendForm(vm, b) { mode = Mode.Detail }
                     Mode.EditDetails -> EditDetailsForm(vm, b) { mode = Mode.Detail }
+                    Mode.Refund -> RefundForm(vm, b) { mode = Mode.Detail }
                     is Mode.Image -> {
                         BackRow(m.label) { mode = Mode.Detail }
                         AsyncDataImage(m.uploadId, Modifier.fillMaxWidth().aspectRatio(0.75f).clip(RoundedCornerShape(14.dp)), ContentScale.Fit) {
@@ -185,6 +187,20 @@ private fun Detail(vm: AdminViewModel, b: Booking, onMode: (Mode) -> Unit, onDis
                 })
             }
             Status.RETURNED -> {}
+        }
+    }
+
+    if (b.canRefund) {
+        GhostButton("Give refund", Modifier.fillMaxWidth().padding(top = 10.dp), Icons.Outlined.Restore) { onMode(Mode.Refund) }
+    }
+    if (b.isRefunded) {
+        CGCard(Modifier.padding(top = 12.dp), color = C.PurpleSoft, border = Color(0xFFD9CCF7)) {
+            Text("Refunded ${inr(b.refundAmount)}", color = C.Purple, fontWeight = FontWeight.Bold)
+            Text(listOf(b.refundMode.ifEmpty { null }, D.ts(b.refundAt).ifEmpty { null }, b.refundNote.ifEmpty { null }).filterNotNull().joinToString(" · "),
+                fontSize = 13.sp, color = C.Muted)
+            androidx.compose.material3.TextButton(onClick = {
+                vm.run("Refund removed", { vm.repo.updateBooking(b.id, mapOf("refund" to com.google.firebase.firestore.FieldValue.delete())) })
+            }) { Text("Undo refund (entered by mistake)", color = C.Red) }
         }
     }
 
@@ -572,5 +588,54 @@ private fun EditDetailsForm(vm: AdminViewModel, b: Booking, onBack: () -> Unit) 
                 vm.run("Details updated", { vm.repo.updateBooking(b.id, mapOf("customerName" to name.trim(), "phone" to phone, "email" to email, "fields" to f)) }) { busy = false; if (it) onBack() }
             }
         }
+    }
+}
+
+@Composable
+private fun RefundForm(vm: AdminViewModel, b: Booking, onBack: () -> Unit) {
+    var amt by remember { mutableStateOf(b.total.toString()) }
+    var mode by remember { mutableStateOf("UPI") }
+    var note by remember { mutableStateOf("") }
+    val canCancel = b.status == Status.CONFIRMED
+    var cancel by remember { mutableStateOf(canCancel) }
+    var busy by remember { mutableStateOf(false) }
+    val amount = amt.toIntOrNull() ?: 0
+    BackRow("Give refund", onBack)
+    Text("Paid ${inr(b.total)} · ${b.customerName}", color = C.Muted)
+    Field("Refund amount (₹)", amt, { amt = it.filter(Char::isDigit) }, number = true)
+    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(b.total to "Full", b.total / 2 to "Half").forEach { (v, l) ->
+            CGButton("$l · ${inr(v)}", Modifier.weight(1f), color = if (amount == v) C.Ink else C.Surface,
+                content = if (amount == v) Color.White else C.Ink, border = if (amount == v) null else C.Line, height = 40.dp) { amt = v.toString() }
+        }
+    }
+    Text("Refunded by", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = C.Ink, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("UPI", "Cash", "Bank").forEach { m ->
+            val on = mode == m
+            CGButton(m, Modifier.weight(1f), color = if (on) C.Ink else C.Surface, content = if (on) Color.White else C.Ink,
+                border = if (on) null else C.Line, height = 40.dp) { mode = m }
+        }
+    }
+    Field("Reason / note (customer sees this)", note, { note = it }, placeholder = "e.g. Cancelled due to console issue")
+    if (canCancel) SwitchRow("Also cancel the booking", cancel, "Frees the dates for other customers") { cancel = it }
+    Text("Send the money yourself from your UPI app or in cash. This only records the refund.", style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(top = 10.dp))
+    CGButton("Record refund of ${inr(amount)}", Modifier.fillMaxWidth().padding(top = 14.dp), color = C.Purple,
+        enabled = amount in 1..b.total, busy = busy) {
+        busy = true
+        val refund = mapOf("amount" to amount, "mode" to mode, "note" to note.trim(), "at" to System.currentTimeMillis())
+        vm.run("Refund recorded", {
+            if (cancel && canCancel) {
+                vm.repo.releaseLocks(b.id, D.range(b.start, D.add(b.end, 30)))
+                vm.repo.setStatus(b, Status.CANCELLED, mapOf("refund" to refund, "adminNote" to note.trim().ifEmpty { "Cancelled · refunded ${inr(amount)}" }),
+                    "refunded ${inr(amount)}")
+            } else {
+                vm.repo.updateBooking(b.id, mapOf("refund" to refund,
+                    "history" to com.google.firebase.firestore.FieldValue.arrayUnion(mapOf("at" to System.currentTimeMillis(), "status" to b.status.key,
+                        "by" to "admin", "note" to "refunded ${inr(amount)} by $mode"))))
+                if (note.isNotBlank()) vm.repo.updateBooking(b.id, mapOf("adminNote" to note.trim()))
+            }
+        }) { busy = false; if (it) onBack() }
     }
 }
